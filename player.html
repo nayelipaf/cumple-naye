@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trivia Naye 🎃 - Jugador</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap');
+        
+        /* COLORES ORIGINALES DE KAHOOT */
+        :root { 
+            --kahoot-red: #e21b3c;
+            --kahoot-blue: #1368ce;
+            --kahoot-yellow: #d89e00;
+            --kahoot-green: #26890c;
+            --kahoot-purple: #46178f;
+            --kahoot-dark: #333333;
+            --kahoot-gray: #f2f2f2;
+            --white: #ffffff;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Poppins', sans-serif; }
+        
+        body { 
+            background: var(--kahoot-gray); 
+            color: var(--kahoot-dark); 
+            min-height: 100vh; 
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* DECORACIONES HALLOWEEN SUTILES */
+        .halloween-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bat {
+            position: absolute;
+            font-size: 1.8rem;
+            animation: flyBat 20s infinite linear;
+            opacity: 0.15;
+        }
+
+        .bat:nth-child(1) { top: 15%; animation-delay: 0s; animation-duration: 18s; }
+        .bat:nth-child(2) { top: 50%; animation-delay: 6s; animation-duration: 22s; }
+
+        @keyframes flyBat {
+            0% { left: -10%; transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-20px) rotate(8deg); }
+            50% { transform: translateY(0) rotate(0deg); }
+            75% { transform: translateY(20px) rotate(-8deg); }
+            100% { left: 110%; transform: translateY(0) rotate(0deg); }
+        }
+
+        .ghost {
+            position: absolute;
+            font-size: 2rem;
+            animation: floatGhost 15s infinite ease-in-out;
+            opacity: 0.12;
+        }
+
+        .ghost:nth-child(3) { left: 30%; animation-delay: 0s; }
+
+        @keyframes floatGhost {
+            0%, 100% { top: 100%; transform: translateX(0); }
+            50% { top: 20%; transform: translateX(30px); }
+        }
+
+        .pumpkin {
+            position: absolute;
+            bottom: 0;
+            font-size: 2.5rem;
+            animation: bouncePumpkin 3.5s infinite ease-in-out;
+            opacity: 0.18;
+        }
+
+        .pumpkin:nth-child(4) { left: 10%; animation-delay: 0s; }
+        .pumpkin:nth-child(5) { left: 85%; animation-delay: 1.5s; }
+
+        @keyframes bouncePumpkin {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+
+        /* PARTÍCULAS DORADAS */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--kahoot-yellow);
+            border-radius: 50%;
+            opacity: 0;
+            animation: sparkle 8s infinite;
+        }
+
+        @keyframes sparkle {
+            0%, 100% { opacity: 0; transform: translateY(0) scale(0); }
+            50% { opacity: 0.5; transform: translateY(-100px) scale(1); }
+        }
+
+        /* CONTENIDO PRINCIPAL */
+        .content-wrapper {
+            position: relative;
+            z-index: 2;
+        }
+
+        .screen { 
+            display: none; 
+            min-height: 100vh; 
+            padding: 20px; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center;
+        }
+        
+        .screen.active { 
+            display: flex;
+        }
+        
+        h1 { 
+            font-size: 2.5rem; 
+            color: var(--kahoot-purple); 
+            margin-bottom: 30px; 
+            text-align: center;
+            text-shadow: 0 2px 8px rgba(70,23,143,0.3);
+        }
+        
+        h2 { 
+            font-size: 2rem; 
+            color: var(--kahoot-dark); 
+            margin-bottom: 20px; 
+            text-align: center;
+        }
+        
+        input {
+            width: 100%;
+            max-width: 350px;
+            padding: 15px;
+            font-size: 1.5rem;
+            border: 3px solid var(--kahoot-purple);
+            border-radius: 8px;
+            background: var(--white);
+            color: var(--kahoot-dark);
+            text-align: center;
+            margin: 10px 0;
+            transition: all 0.3s;
+        }
+        
+        input:focus { 
+            outline: none; 
+            border-color: var(--kahoot-blue);
+            box-shadow: 0 0 15px rgba(19,104,206,0.3);
+        }
+        
+        .btn {
+            background: var(--kahoot-purple);
+            color: var(--white);
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(70,23,143,0.4);
+        }
+        
+        .btn:hover {
+            background: #5a2fb0;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(70,23,143,0.6);
+        }
+        
+        .btn:disabled { 
+            background: #999; 
+            color: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .avatar-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 60vh;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        
+        .avatar-option {
+            aspect-ratio: 1;
+            background: var(--white);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 3px solid transparent;
+            padding: 5px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .avatar-option:hover { 
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .avatar-option.selected { 
+            border-color: var(--kahoot-purple);
+            background: var(--kahoot-gray);
+            transform: scale(1.08);
+            box-shadow: 0 0 20px rgba(70,23,143,0.4);
+        }
+        
+        .avatar-option.taken { 
+            opacity: 0.3; 
+            cursor: not-allowed; 
+            pointer-events: none;
+            filter: grayscale(80%);
+        }
+        
+        .avatar-option img { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: contain;
+            border-radius: 6px;
+        }
+        
+        /* BOTONES DE RESPUESTA - COLORES KAHOOT ORIGINALES */
+        .answer-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+            height: 100vh;
+            padding: 10px;
+        }
+        
+        .answer-btn {
+            min-height: 120px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: white;
+            transition: all 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .answer-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+        
+        .answer-btn:active::before {
+            width: 300px;
+            height: 300px;
+        }
+        
+        .answer-btn:active { 
+            transform: scale(0.95);
+        }
+        
+        .answer-btn:disabled { 
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        
+        /* COLORES ORIGINALES KAHOOT */
+        .red { background: var(--kahoot-red); }
+        .blue { background: var(--kahoot-blue); }
+        .yellow { background: var(--kahoot-yellow); }
+        .green { background: var(--kahoot-green); }
+        
+        .result-container {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        
+        .result-meme {
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            margin: 20px auto;
+            background: var(--white);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+        
+        .result-meme img { 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover;
+        }
+        
+        .result-message {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin: 20px 0;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+        
+        .correct { color: var(--kahoot-green); }
+        .incorrect { color: var(--kahoot-red); }
+        
+        .score-display {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--kahoot-purple);
+            margin: 15px 0;
+        }
+        
+        .waiting-text {
+            font-size: 1.5rem;
+            color: var(--kahoot-dark);
+            text-align: center;
+            margin-top: 30px;
+        }
+        
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid var(--kahoot-gray);
+            border-top-color: var(--kahoot-purple);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 30px auto;
+        }
+        
+        @keyframes spin { 
+            to { transform: rotate(360deg); } 
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 480px) {
+            .avatar-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+            
+            h1 {
+                font-size: 2rem;
+            }
+            
+            .answer-btn {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- DECORACIONES HALLOWEEN -->
+    <div class="halloween-bg">
+        <div class="bat">🦇</div>
+        <div class="bat">🦇</div>
+        <div class="ghost">👻</div>
+        <div class="pumpkin">🎃</div>
+        <div class="pumpkin">🎃</div>
+    </div>
+
+    <div class="particles" id="particles"></div>
+
+    <div class="content-wrapper">
+        <!-- JOIN -->
+        <div id="joinScreen" class="screen active">
+            <h1>🎃 Trivia de Naye</h1>
+            <input type="text" id="pinInput" placeholder="Game PIN" maxlength="4">
+            <input type="text" id="nicknameInput" placeholder="Tu apodo" maxlength="20">
+            <button id="joinBtn" class="btn">Entrar</button>
+        </div>
+
+        <!-- AVATAR -->
+        <div id="avatarScreen" class="screen">
+            <h2>Elige tu Naye</h2>
+            <div class="avatar-grid" id="avatarGrid"></div>
+            <button id="confirmAvatarBtn" class="btn" disabled>Listo</button>
+        </div>
+
+        <!-- WAITING -->
+        <div id="waitingScreen" class="screen">
+            <h1>¡Listo!</h1>
+            <div class="spinner"></div>
+            <p class="waiting-text">Esperando a que Naye inicie el juego...</p>
+        </div>
+
+        <!-- ANSWER -->
+        <div id="answerScreen" class="screen" style="padding: 0;">
+            <div class="answer-buttons">
+                <button class="answer-btn red" data-color="red">▲</button>
+                <button class="answer-btn blue" data-color="blue">◆</button>
+                <button class="answer-btn yellow" data-color="yellow">●</button>
+                <button class="answer-btn green" data-color="green">■</button>
+            </div>
+        </div>
+
+        <!-- RESULT -->
+        <div id="resultScreen" class="screen">
+            <div class="result-container">
+                <div class="result-meme">
+                    <img id="resultMemeImg" src="" alt="Resultado">
+                </div>
+                <div class="result-message" id="resultMessage"></div>
+                <div class="score-display" id="scoreDisplay"></div>
+                <p style="font-size: 1.2rem; color: var(--kahoot-dark);" id="totalScore"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        let selectedAvatar = null;
+        let myScore = 0;
+
+        const avatars = Array.from({length: 32}, (_, i) => ({
+            id: i + 1,
+            name: `Naye ${i + 1}`,
+            img: `naye-${i + 1}.png`
+        }));
+
+        // Crear partículas doradas
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 20; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 8 + 's';
+                particle.style.animationDuration = (Math.random() * 4 + 6) + 's';
+                container.appendChild(particle);
+            }
+        }
+        createParticles();
+
+        function playSound(type) {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain); gain.connect(ctx.destination);
+            if (type === 'click') { 
+                osc.frequency.setValueAtTime(600, ctx.currentTime); 
+                gain.gain.setValueAtTime(0.1, ctx.currentTime); 
+                osc.start(); 
+                osc.stop(ctx.currentTime + 0.05); 
+            }
+            if (type === 'ding') { 
+                osc.frequency.setValueAtTime(880, ctx.currentTime); 
+                osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.3); 
+                gain.gain.setValueAtTime(0.2, ctx.currentTime); 
+                osc.start(); 
+                osc.stop(ctx.currentTime + 0.4); 
+            }
+            if (type === 'buzz') { 
+                osc.frequency.setValueAtTime(200, ctx.currentTime); 
+                gain.gain.setValueAtTime(0.15, ctx.currentTime); 
+                osc.start(); 
+                osc.stop(ctx.currentTime + 0.3); 
+            }
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        document.getElementById('joinBtn').addEventListener('click', () => {
+            const pin = document.getElementById('pinInput').value.trim();
+            const nickname = document.getElementById('nicknameInput').value.trim();
+            
+            if (pin !== '3110') {
+                alert('PIN incorrecto. Usa 3110');
+                return;
+            }
+            if (!nickname) {
+                alert('Ingresa un apodo');
+                return;
+            }
+            
+            playSound('click');
+            socket.emit('request-avatars');
+        });
+
+        socket.on('available-avatars', (data) => {
+            const grid = document.getElementById('avatarGrid');
+            grid.innerHTML = '';
+            avatars.forEach(av => {
+                const div = document.createElement('div');
+                div.className = 'avatar-option';
+                if (data.takenAvatars.includes(av.id)) div.classList.add('taken');
+                div.innerHTML = `<img src="${av.img}" alt="${av.name}">`;
+                div.addEventListener('click', () => {
+                    if (div.classList.contains('taken')) return;
+                    document.querySelectorAll('.avatar-option').forEach(el => el.classList.remove('selected'));
+                    div.classList.add('selected');
+                    selectedAvatar = av;
+                    document.getElementById('confirmAvatarBtn').disabled = false;
+                    playSound('click');
+                });
+                grid.appendChild(div);
+            });
+            showScreen('avatarScreen');
+        });
+
+        document.getElementById('confirmAvatarBtn').addEventListener('click', () => {
+            if (!selectedAvatar) return;
+            const nickname = document.getElementById('nicknameInput').value.trim();
+            playSound('click');
+            socket.emit('join-game', {
+                nickname,
+                avatarId: selectedAvatar.id,
+                avatarImg: selectedAvatar.img
+            });
+        });
+
+        socket.on('avatar-taken', () => {
+            alert('Ese avatar ya fue elegido. Elige otro.');
+            document.querySelectorAll('.avatar-option').forEach(el => el.classList.remove('selected'));
+            selectedAvatar = null;
+            document.getElementById('confirmAvatarBtn').disabled = true;
+        });
+
+        socket.on('join-success', () => {
+            playSound('ding');
+            showScreen('waitingScreen');
+        });
+
+        socket.on('game-started', () => {
+            showScreen('answerScreen');
+        });
+
+        socket.on('question-started', () => {
+            document.querySelectorAll('.answer-btn').forEach(btn => btn.disabled = false);
+            showScreen('answerScreen');
+        });
+
+        document.querySelectorAll('.answer-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const answer = btn.dataset.color;
+                socket.emit('submit-answer', { answer });
+                document.querySelectorAll('.answer-btn').forEach(b => b.disabled = true);
+                playSound('click');
+            });
+        });
+
+        socket.on('answer-acknowledged', () => {
+            // Solo confirmación visual, no mostrar resultado todavía
+        });
+
+        socket.on('showResults', (data) => {
+            const playerData = data.playerStates[socket.id];
+            if (!playerData) return;
+
+            myScore = playerData.score;
+            const isCorrect = playerData.lastAnswerCorrect;
+            const points = playerData.lastPoints;
+
+            document.getElementById('resultMemeImg').src = isCorrect 
+                ? 'correcto.jpg' 
+                : 'incorrecto.jpg';
+            
+            document.getElementById('resultMessage').textContent = isCorrect ? '¡Correcto!' : 'Incorrecto';
+            document.getElementById('resultMessage').className = `result-message ${isCorrect ? 'correct' : 'incorrect'}`;
+            
+            document.getElementById('scoreDisplay').textContent = isCorrect ? `+${points} puntos` : '+0 puntos';
+            document.getElementById('totalScore').textContent = `Total: ${myScore} pts`;
+
+            if (isCorrect) playSound('ding'); else playSound('buzz');
+            
+            showScreen('resultScreen');
+        });
+    </script>
+</body>
+</html>
