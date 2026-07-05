@@ -77,11 +77,14 @@ io.on('connection', (socket) => {
         const stats = { red: 0, blue: 0, yellow: 0, green: 0 };
         const playerStates = {};
 
+        // Si correctColor es "all", TODAS las respuestas son correctas
+        const isAllCorrect = correctColor === 'all';
+
         Object.values(players).forEach(p => {
             if (p.currentAnswer !== null) {
                 stats[p.currentAnswer]++;
                 
-                const isCorrect = p.currentAnswer === correctColor;
+                const isCorrect = isAllCorrect || (p.currentAnswer === correctColor);
                 let points = 0;
                 
                 if (isCorrect) {

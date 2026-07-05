@@ -519,7 +519,7 @@
     <div class="content-wrapper">
         <div id="lobbyScreen" style="display: flex; flex-direction: column; height: 100%;">
             <div class="header">
-                <h2>🎃 Ingresa desde tu móvil a: <b>localhost:3000/play</b></h2>
+                <h2>🎃 Escanea el código QR <b>para ingresar a la página</b></h2>
                 <div class="pin-card"><span style="font-size: 0.8rem; display:block; color:#666;">GAME PIN</span>3110</div>
             </div>
             <div id="lobbyGrid" class="lobby-grid"></div>
@@ -701,7 +701,7 @@
             },
             {
                 text: "A ver, para cerrar el juego: Si te pregunto ahorita mismo si me vas a brindar una cervecita... ¿cuál es tu respuesta obligatoria?",
-                correct: "blue, yellow, red, green",
+                correct: "all",
                 meme: "p23.jpg",
                 options: { red: "Sí, claro que sí, ya mismo busco las vestidas de novia.", blue: "Sí, de una, te la ganaste por tu cumpleaños.", yellow: "Sí, cuenta con eso, la próxima ronda va por mi cuenta.", green: "Sí a todo, destapa de una vez que hay que celebrar." }
             }
@@ -729,6 +729,22 @@
             osc.connect(gain); gain.connect(ctx.destination);
             if (type === 'click') { osc.frequency.setValueAtTime(600, ctx.currentTime); gain.gain.setValueAtTime(0.1, ctx.currentTime); osc.start(); osc.stop(ctx.currentTime + 0.05); }
             if (type === 'ding') { osc.frequency.setValueAtTime(880, ctx.currentTime); osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.3); gain.gain.setValueAtTime(0.2, ctx.currentTime); osc.start(); osc.stop(ctx.currentTime + 0.4); }
+        }
+
+        function playTick(timeLeft) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(timeLeft <= 5 ? 1200 : 800, ctx.currentTime);
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+                osc.start(ctx.currentTime);
+                osc.stop(ctx.currentTime + 0.05);
+            } catch(e) {}
         }
 
         document.getElementById('startBtn').addEventListener('click', () => { playSound('click'); socket.emit('startGame'); startNextQuestion(); });
@@ -784,10 +800,12 @@
             let timeLeft = 30; document.getElementById('timer').innerText = timeLeft;
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
-                timeLeft--; document.getElementById('timer').innerText = timeLeft;
+                timeLeft--; 
+                document.getElementById('timer').innerText = timeLeft;
+                playTick(timeLeft);
                 if(timeLeft <= 0) { clearInterval(timerInterval); socket.emit('revealResults', { correctColor: q.correct }); }
             }, 1000);
-        }
+        }  // <--- ¡AQUÍ ESTABA EL CIERRE FALTANTE!
 
         socket.on('showResults', ({ correctColor, stats, playerStates }) => {
             clearInterval(timerInterval);
@@ -800,7 +818,15 @@
                 const countBox = document.getElementById(`count-${c}`);
                 countBox.innerText = stats[c];
                 countBox.style.display = 'inline-block';
-                if (c === correctColor) el.classList.add('correct-reveal'); else el.classList.add('incorrect-fade');
+                
+                // Si la respuesta es "all", todas son correctas
+                if (correctColor === 'all') {
+                    el.classList.add('correct-reveal');
+                } else if (c === correctColor) {
+                    el.classList.add('correct-reveal');
+                } else {
+                    el.classList.add('incorrect-fade');
+                }
             });
             document.getElementById('nextBtnContainer').style.display = 'block';
         });
